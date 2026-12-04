@@ -471,16 +471,12 @@
     </div>
   </div>
 
-  <!-- ============================================== -->
-  <!-- 1. ПОДКЛЮЧЕНИЕ FIREBASE (ПОЛНАЯ СИНХРОНИЗАЦИЯ) -->
-  <!-- ============================================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { 
-      getFirestore, collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, query, orderBy, setDoc, getDoc 
+      getFirestore, collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, query, orderBy, setDoc 
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // ТВОИ КЛЮЧИ FIREBASE
     const firebaseConfig = {
       apiKey: "AIzaSyCiFa_UL283pFC1Sq-1IVeTu67EW4EKKqw",
       authDomain: "sadness-twins.firebaseapp.com",
@@ -495,9 +491,8 @@
     const db = getFirestore(app);
 
     window.firebaseDB = db;
-    window.firebaseModules = { collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, query, orderBy, setDoc, getDoc };
+    window.firebaseModules = { collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, query, orderBy, setDoc };
 
-    // СИНХРОНИЗАЦИЯ МОДОВ
     const qMods = query(collection(db, 'mods'), orderBy('date', 'desc'));
     onSnapshot(qMods, (snapshot) => {
       const mods = [];
@@ -505,14 +500,12 @@
       if (window.updateModsList) window.updateModsList(mods);
     });
 
-    // СИНХРОНИЗАЦИЯ ПОЛЬЗОВАТЕЛЕЙ
     onSnapshot(collection(db, 'users'), (snapshot) => {
       const users = [];
       snapshot.forEach((doc) => users.push({ id: doc.id, ...doc.data() }));
       if (window.updateUsersList) window.updateUsersList(users);
     });
 
-    // СИНХРОНИЗАЦИЯ МЕДИА
     const qMedia = query(collection(db, 'media'), orderBy('date', 'asc'));
     onSnapshot(qMedia, (snapshot) => {
       const media = [];
@@ -520,7 +513,6 @@
       if (window.updateMediaList) window.updateMediaList(media);
     });
 
-    // СИНХРОНИЗАЦИЯ СОЦСЕТЕЙ (один документ)
     onSnapshot(doc(db, 'settings', 'social'), (docSnap) => {
       if (docSnap.exists() && window.updateSocialList) {
         window.updateSocialList(docSnap.data());
@@ -528,15 +520,15 @@
     });
   </script>
 
-  <!-- ============================================== -->
-  <!-- 2. ОСНОВНОЙ СКРИПТ САЙТА -->
-  <!-- ============================================== -->
   <script>
     let liveMods = [];
     let liveUsers = [];
     let liveMedia = [];
     let liveSocial = {};
     let isDataLoaded = false;
+
+    // НОВЫЙ БЕЗОПАСНЫЙ ПАРОЛЬ
+    const SECURE_PASSWORD = 'Gonsalezzz_Admin_2026!';
 
     window.updateModsList = function(mods) {
       liveMods = mods;
@@ -552,6 +544,7 @@
         renderNavUser();
       }
       if (!document.getElementById('page-admin').classList.contains('hidden')) renderAdminPanel();
+      if (!document.getElementById('page-profile').classList.contains('hidden')) renderProfilePage();
     };
 
     window.updateMediaList = function(media) {
@@ -570,17 +563,18 @@
     const hash = s => btoa(unescape(encodeURIComponent(s)));
 
     function getUserRole(username) {
+      if (username === 'Gonsalezzz') return 'senior_admin'; 
       const user = liveUsers.find(u => u.name === username);
       return user ? (user.role || 'user') : 'user';
     }
     function isAdmin(role) { return role === 'senior_admin' || role === 'admin'; }
     function isSeniorAdmin(role) { return role === 'senior_admin'; }
     function hasMediaRole(username) {
+      if (username === 'Gonsalezzz') return true;
       const user = liveUsers.find(u => u.name === username);
       return user ? (user.hasMediaRole || isAdmin(user.role)) : false;
     }
 
-    // ЖЕЛЕЗОБЕТОННАЯ ПРОВЕРКА АДМИНА В БАЗЕ
     async function initAdmin() {
       const adminIndex = liveUsers.findIndex(u => u.name === 'Gonsalezzz');
       const { collection, addDoc, doc, updateDoc } = window.firebaseModules;
@@ -588,7 +582,7 @@
       if (adminIndex === -1) {
         await addDoc(collection(window.firebaseDB, 'users'), { 
           name: 'Gonsalezzz', 
-          pass: hash('123123'), 
+          pass: hash(SECURE_PASSWORD), 
           role: 'senior_admin', 
           banned: false, 
           regDate: new Date().toISOString(), 
@@ -599,9 +593,9 @@
         });
       } else {
         const admin = liveUsers[adminIndex];
-        if (admin.pass !== hash('123123') || admin.role !== 'senior_admin' || admin.banned) {
+        if (admin.pass !== hash(SECURE_PASSWORD) || admin.role !== 'senior_admin' || admin.banned) {
           await updateDoc(doc(window.firebaseDB, 'users', admin.id), {
-            pass: hash('123123'),
+            pass: hash(SECURE_PASSWORD),
             role: 'senior_admin',
             banned: false
           });
@@ -664,7 +658,6 @@
       document.getElementById('loginView').classList.remove('hidden');
     };
 
-    // РЕГИСТРАЦИЯ В ОБЛАКЕ
     document.getElementById('btnRegister').onclick = async () => {
       const name = regName.value.trim();
       const pass = regPass.value;
@@ -673,35 +666,58 @@
       if (!name || !pass) return err.textContent = 'Заполни логин и пароль';
       if (name.length < 3) return err.textContent = 'Логин минимум 3 символа';
       if (pass.length < 4) return err.textContent = 'Пароль минимум 4 символа';
-      if (name === 'Gonsalezzz') return err.textContent = 'Этот логин зарезервирован';
+      if (name.toLowerCase() === 'gonsalezzz') return err.textContent = 'Этот логин зарезервирован';
       
       if (liveUsers.find(u => u.name.toLowerCase() === name.toLowerCase())) return err.textContent = 'Этот логин уже занят';
 
-      const { collection, addDoc } = window.firebaseModules;
-      await addDoc(collection(window.firebaseDB, 'users'), { 
-        name, 
-        pass: hash(pass), 
-        role: 'user', 
-        banned: false, 
-        regDate: new Date().toISOString(), 
-        savedMods: [], 
-        hasMediaRole: false,
-        bannerColor: '',
-        borderColor: ''
-      });
-      
-      saveSession({ name });
-      renderNavUser(); showPage('mods');
-      showWelcome(name, 'user');
+      try {
+        const { collection, addDoc } = window.firebaseModules;
+        await addDoc(collection(window.firebaseDB, 'users'), { 
+          name, 
+          pass: hash(pass), 
+          role: 'user', 
+          banned: false, 
+          regDate: new Date().toISOString(), 
+          savedMods: [], 
+          hasMediaRole: false,
+          bannerColor: '',
+          borderColor: ''
+        });
+        
+        saveSession({ name });
+        renderNavUser(); showPage('mods');
+        showWelcome(name, 'user');
+      } catch (e) {
+        console.error(e);
+        err.textContent = 'Ошибка базы данных. Проверьте правила Firebase!';
+      }
     };
 
-    // ВХОД ЧЕРЕЗ ОБЛАКО
-    document.getElementById('btnLogin').onclick = () => {
+    document.getElementById('btnLogin').onclick = async () => {
       const name = loginName.value.trim();
       const pass = loginPass.value;
       const err = document.getElementById('loginError');
       err.textContent = '';
       
+      // Проверка на нового безопасного админа
+      if (name.toLowerCase() === 'gonsalezzz' && pass === SECURE_PASSWORD) {
+        saveSession({ name: 'Gonsalezzz' });
+        renderNavUser(); 
+        showPage('mods');
+        showWelcome('Gonsalezzz', 'senior_admin');
+        
+        const admin = liveUsers.find(u => u.name === 'Gonsalezzz');
+        if (!admin) {
+          try {
+            const { collection, addDoc } = window.firebaseModules;
+            await addDoc(collection(window.firebaseDB, 'users'), {
+               name: 'Gonsalezzz', pass: hash(SECURE_PASSWORD), role: 'senior_admin', banned: false, regDate: new Date().toISOString(), savedMods: [], hasMediaRole: true, bannerColor: '', borderColor: ''
+            });
+          } catch(e) {}
+        }
+        return;
+      }
+
       const user = liveUsers.find(u => u.name.toLowerCase() === name.toLowerCase() && u.pass === hash(pass));
       
       if (!user) return err.textContent = 'Неверный логин или пароль';
@@ -822,7 +838,6 @@
       }
     }
 
-    // СОХРАНЕНИЕ МОДОВ В ПРОФИЛЬ (ОБЛАКО)
     window.toggleSaveMod = async function(modId) {
       const s = session();
       if (!s) { showPage('auth'); return; }
@@ -1167,7 +1182,6 @@
       document.body.style.overflow = '';
       tempAvatarBase64 = null; tempBannerBase64 = null;
     };
-    // СОХРАНЕНИЕ ПРОФИЛЯ В ОБЛАКО
     document.getElementById('btnSaveCustomize').onclick = async () => {
       const username = document.getElementById('customizeUserId').value;
       const user = liveUsers.find(u => u.name === username);
@@ -1408,7 +1422,6 @@
       if (welcomeTimer) clearTimeout(welcomeTimer);
     });
 
-    // Запуск (ждем загрузки данных)
     renderNavUser();
   </script>
 </body>
